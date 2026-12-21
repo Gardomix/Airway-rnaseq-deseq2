@@ -53,3 +53,16 @@ rsconnect/
 src/*.o
 src/*.so
 src/*.dll
+
+# Dati grezzi e file pesanti locali
+data/raw/
+*.fastq
+*.fq.gz
+*.bam
+*.bai
+*.vcf.gz
+
+# Output locali pesanti / temporanei
+*.RData
+*.Rhistory
+.Rproj.user/
