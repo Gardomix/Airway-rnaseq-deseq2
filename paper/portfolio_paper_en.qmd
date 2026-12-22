@@ -1,0 +1,148 @@
+---
+title: "Exploratory Differential Gene Expression Analysis in Response to Dexamethasone (GSE52778)"
+subtitle: "Reproducible Portfolio Paper / Exploratory Analysis (non peer-reviewed)"
+author: "Domenico Gargiulo"
+date: today
+lang: en
+format:
+  html:
+    toc: true
+    toc-depth: 2
+    number-sections: true
+    theme: cosmo
+    embed-resources: true
+    fig-align: center
+bibliography: references.bib
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+> **Transparency note:** This document is a *Reproducible Portfolio Paper / Exploratory Analysis* (**non peer-reviewed**), created for educational and portfolio demonstration purposes using open public data. The results have no clinical value and do not replace independent experimental validation.
+
+## Abstract
+
+Glucocorticoids strongly modulate transcription in structural airway cells. In this reproducible exploratory analysis, we re-examined the paired subset of the public **GSE52778** (`airway`) dataset, comprising **8 bulk RNA-seq samples** of human airway smooth muscle cells derived from **4 donors** (untreated control vs dexamethasone treatment) [@himes2014airway]. Using **DESeq2** with a paired design (`~ cell + dex`) and *apeglm* shrinkage of `log2FoldChange` estimates [@love2014deseq2; @zhu2018apeglm], **4,081** of the **16,139** retained genes reached `padj < 0.05`, and **760 genes** (**412 UP** and **348 DOWN**) passed both statistical and biological thresholds (`padj < 0.05` and `|lfc_shrunk| >= 1`, at least a 2-fold change). The observed signature is consistent across donors, recovers canonical glucocorticoid-responsive genes (including *DUSP1* and *CRISPLD2*), and explicitly addresses statistical limitations, uncertainty in low-count genes, and constraints of the small sample size.
+
+## Introduction
+
+Dexamethasone is a synthetic glucocorticoid widely used to investigate anti-inflammatory mechanisms in respiratory biology. The original study by @himes2014airway profiled the transcriptome of human airway smooth muscle (ASM) cells exposed to glucocorticoids and beta-agonists, identifying key steroid-responsive genes such as *CRISPLD2*.
+
+**Biological question.** Which genes show robust differential expression in response to dexamethasone in human ASM cells after sample quality control, removal of low-count noise, and adjustment for baseline inter-donor variability?
+
+**Methodological goal.** Build an end-to-end reproducible workflow on a standard laptop starting from a publicly quantified gene-level count matrix, cleanly separating unbiased quality control from statistical inference and critical discussion of limitations.
+
+## Methods
+
+### Public dataset and experimental design
+
+The analysis uses the Bioconductor **`airway`** package (version `1.34.0`), which distributes the gene-level raw count matrix derived from the public **GSE52778** study [@himes2014airway]. The dataset contains **63,677 genomic features** (Ensembl IDs) measured across **8 samples**: **4 cell lines/donors** (`N052611`, `N061011`, `N080611`, `N61311`), each sampled in both untreated (`untrt`, control) and dexamethasone-treated (`trt`) conditions, forming a **paired design**. In all 8 samples, the `albut` (albuterol) variable equals `untrt`.
+
+### Quality control, filtering, and PCA
+
+Script `scripts/01_load_and_qc.R` verifies exact alignment between count matrix columns and metadata rows (`TRUE`), absence of missing values (`0 NA`), total assigned counts (millions), and detected genes per sample. In `scripts/02_pca_qc.R`, the reference level of `dex` is set to `untrt` (`relevel`) so all contrasts represent `trt vs untrt` (positive values indicate induction by dexamethasone). Lowly expressed features are removed by retaining only genes with **at least 10 counts in at least 4 samples**. A **Variance Stabilizing Transformation (VST)** with `blind = TRUE` is then applied to perform an unbiased **Principal Component Analysis (PCA)** on the 500 most variable genes.
+
+### Normalization, statistical model, and LFC shrinkage
+
+Differential expression analysis (`scripts/03_deseq2_analysis.R`) is run with **`DESeq2`** (`1.54.2`) [@love2014deseq2] using the formula `~ cell + dex` to estimate the dexamethasone effect while controlling for donor baseline differences. The pipeline estimates library size factors (*median of ratios*), fits moderated gene-wise dispersions, and performs Wald tests with **Benjamini-Hochberg** multiple-testing correction (`padj`, FDR threshold `0.05` with independent filtering enabled). To reduce noisy `log2FoldChange` estimates for lowly expressed genes, Bayesian shrinkage with **`apeglm`** (`1.36.0`) [@zhu2018apeglm] is applied to the `dex_trt_vs_untrt` coefficient while keeping `pvalue` and `padj` unchanged. Throughout the workflow, `ensembl_id` is preserved as the unique primary key (the full results table contains 17 duplicated gene symbols mapping to distinct `ensembl_id` values, with 0 duplicates among the filtered significant genes).
+
+### Visualization and software environment
+
+Core plots were produced in Italian (`scripts/04_ma_plot.R`, `05_volcano_plot.R`, `06_heatmap.R`) and re-exported with English labels and consistent treatment coloring (`scripts/08_figures_en.R`) into `results/figures/en/`. All analyses ran in **R** (`4.6.2`, `2026-10-29 ucrt`) on **Windows 10 x64 (build 19045)** [@r2026base] using **`ggplot2`** (`4.0.5`) [@wickham2016ggplot2], **`ggrepel`** (`0.9.8`) [@slowikowski2026ggrepel], and **`pheatmap`** (`1.0.13`) [@kolde2025pheatmap], with colorblind-accessible palettes. Full package versions and session metadata are recorded in `results/tables/session_info.txt` (`scripts/07_reproducibility_info.R`).
+
+## Results
+
+### Quality control and global sample structure
+
+Out of **63,677** initial features, **30,208** (**47.4%**) have `0` counts across all 8 samples. Sequencing depth spans roughly a **2-fold** range (`2.03×`), from **15.16 million** counts (`SRR1039513`, `N052611` treated) to **30.82 million** (`SRR1039517`, `N080611` treated). The largest within-donor imbalance occurs in **`N052611`** (`25.35 M` untreated vs `15.16 M` treated, **-40.2%**; @fig-depth). `DESeq2` size factors closely track these technical differences (ranging from `0.668` for `SRR1039513` to `1.399` for `SRR1039517`).
+
+![Total sequencing depth (millions of assigned counts) across the 8 samples of GSE52778, grouped by donor and treatment condition.](../results/figures/en/01_library_sizes.png){#fig-depth width="85%"}
+
+After low-count filtering, **16,139 genes** remain (**25.3%** of the initial catalog; **47,538** removed). In the post-VST PCA on the top 500 most variable genes (@fig-pca), **`PC1` (43% variance)** cleanly separates the 4 untreated samples (left) from the 4 dexamethasone-treated samples (right), whereas **`PC2` (25% variance)** mainly captures baseline differences among donors, with `N080611` clearly separated from the other three. No anomalous outliers appear (`0` outliers flagged by `DESeq2` Cook's distance), and the parallel shift of all 4 donors along `PC1` supports including `cell` in the statistical design.
+
+![Principal Component Analysis (PCA) of the 8 samples after unbiased VST (`blind = TRUE`, top 500 most variable genes). Color indicates treatment and shape indicates donor.](../results/figures/en/02_pca_qc.png){#fig-pca width="82%"}
+
+### Effect of LFC shrinkage and differentially expressed genes
+
+Among the **16,139** tested genes, **313** (**1.9%**) receive `padj = NA` due to independent filtering (`baseMean < 10`), leaving **15,826 genes** with valid `padj` values. Using the statistical threshold alone (`padj < 0.05`), **4,081 genes** are significant (**25.3%** of tested genes: **2,190 UP** and **1,891 DOWN**). Adding the biological effect-size filter **`|LFC| >= 1`** (at least a 2-fold change):
+
+* before shrinkage (`lfc_raw`): **951 genes** (**490 UP**, **461 DOWN**);
+* after `apeglm` shrinkage (`lfc_shrunk`): **760 genes** (**412 UP**, **348 DOWN**, or **4.7%** of the 16,139 tested genes).
+
+Shrinkage moves **191 genes** (**20.1%** of the initial 951) below the `|LFC| >= 1` threshold, concentrated at lower expression levels (median `baseMean` **46.3** vs **231.4** for the 760 retained genes). Clear examples include *SLC14A1* (`baseMean = 53.6`, `lfc_raw = -4.13` → `lfc_shrunk = -0.24`, `padj = 1.81e-03`) and *DLL4* (`baseMean = 68.5`, `lfc_raw = +2.86` → `lfc_shrunk = +0.30`, `padj = 1.54e-02`). The MA plot (@fig-ma) illustrates how dispersion compresses in the low-expression region (`baseMean` ~10–100): non-significant or `NA` genes with `|LFC| > 1` drop from **140** to **9**, while highly expressed significant genes remain nearly unchanged.
+
+![MA plot comparing raw `log2FoldChange` estimates (left) with `apeglm`-shrunk estimates (right) across 16,139 filtered genes. The vertical axis is zoomed to `[-6, 6]` with default plot padding; 3 genes with `|LFC| > 6` (*ZBTB16*, *ALOX15B*, and *RP11-357D18.1*) lie beyond this range.](../results/figures/en/03_ma_plot_shrinkage.png){#fig-ma width="96%"}
+
+The Volcano plot (@fig-volcano) summarizes all **15,826 genes** with valid `padj`: **11,745** non-significant (**74.2%**), **3,321** with `padj < 0.05` but `|lfc_shrunk| < 1` (**21.0%**), **412 UP** (**2.6%**), and **348 DOWN** (**2.2%**). The genes with strongest statistical evidence do not coincide with those showing the largest estimated fold change: *SPARCL1* (`lfc_shrunk = +4.56`, ~23.5×) and *CACNB2* (`+3.28`, ~9.7×) share the lowest `padj` (`5.64e-132`), whereas *ALOX15B* shows the most extreme point estimate (`lfc_shrunk = +10.97`) yet modest expression (`baseMean = 67.3`), large uncertainty (`lfcSE_shrunk = 2.93`), and much weaker significance (`padj = 9.38e-18`).
+
+![Volcano plot of dexamethasone vs control (`trt / untrt`) across 15,826 genes with valid `padj` (313 `padj = NA` genes excluded). The top 5 UP and top 5 DOWN genes by `padj`, plus the top 2 UP genes by `lfc_shrunk`, are labeled.](../results/figures/en/04_volcano_plot.png){#fig-volcano width="90%"}
+
+@tbl-top10 lists the top 5 UP and top 5 DOWN genes ranked by `padj`, read directly from `results/tables/deseq2_sig_lfc1.csv`.
+
+```{r}
+#| label: tbl-top10
+#| tbl-cap: "Top 5 upregulated (UP) and top 5 downregulated (DOWN) genes ranked by `padj` (thresholds: `padj < 0.05` and `|lfc_shrunk| >= 1`). Values extracted directly from `results/tables/deseq2_sig_lfc1.csv`."
+
+sig_df <- read.csv("../results/tables/deseq2_sig_lfc1.csv", stringsAsFactors = FALSE)
+
+up_df <- sig_df[sig_df$lfc_shrunk >= 1, ]
+down_df <- sig_df[sig_df$lfc_shrunk <= -1, ]
+
+top5_up <- head(up_df[order(up_df$padj), ], 5)
+top5_down <- head(down_df[order(down_df$padj), ], 5)
+
+tab <- rbind(
+  data.frame(Direction = "UP", top5_up),
+  data.frame(Direction = "DOWN", top5_down)
+)
+
+tab_print <- data.frame(
+  Direction = tab$Direction,
+  Ensembl_ID = tab$ensembl_id,
+  Symbol = paste0("*", tab$gene_symbol, "*"),
+  baseMean = round(tab$baseMean, 1),
+  LFC_raw = round(tab$lfc_raw, 2),
+  LFC_shrunk = round(tab$lfc_shrunk, 2),
+  SE_shrunk = round(tab$lfcSE_shrunk, 2),
+  padj = formatC(tab$padj, format = "e", digits = 2)
+)
+
+knitr::kable(
+  tab_print,
+  row.names = FALSE,
+  align = c("c", "l", "l", "r", "r", "r", "r", "r")
+)
+```
+
+### Consistency of the signal across donors
+
+To inspect visually whether the observed expression changes are shared across all donors rather than driven by a single sample, we plotted a row-standardized heatmap (Z-scores of VST counts) of a balanced selection of the top **15 UP** and **15 DOWN** genes ranked by `padj` (@fig-heatmap). Regulatory direction is consistent across all 4 donors, alongside expected inter-individual heterogeneity in baseline levels and response amplitude (e.g., variable untreated baselines for *WNT2*, *CCKAR*, and *IGDCC4*; a blunted *KLF15* and pronounced *SORT1* signal in treated donor `N080611`).
+
+![Heatmap of the top 30 differentially expressed genes (15 UP + 15 DOWN by `padj`) across the 8 samples, displayed as row-wise Z-scores on VST counts (color scale clamped to `[-2, 2]`). Note: because genes were pre-selected from the differential expression test itself, sharp column separation does not constitute independent validation of the treatment effect.](../results/figures/en/05_heatmap_top30.png){#fig-heatmap width="84%"}
+
+## Discussion
+
+This exploratory reanalysis reproduces the hallmark transcriptional response of human airway smooth muscle cells to dexamethasone. Among induced genes, ***DUSP1*** (3rd by `padj`, `lfc_shrunk = +2.94`, ~7.65×, `padj = 1.27e-124`) is classically linked to glucocorticoid-mediated attenuation of inflammatory signaling, and ***CRISPLD2*** — the focal gene reported by @himes2014airway — ranks **58th out of 16,139** (`baseMean = 3,085.0`, `lfc_shrunk = +2.60`, ~6.07×, `padj = 1.59e-45`). Strongly repressed genes include ***VCAM1*** (`lfc_shrunk = -3.68`, ~12.8× reduction, `padj = 1.86e-81`) and ***CXCL12*** (`baseMean = 25,196.5`, `lfc_shrunk = -1.90`, ~3.7× reduction, `padj = 7.14e-69`), consistent with potential modulation of cell adhesion and chemokine signaling. Because no formal pathway enrichment test was performed here, these functional connections remain exploratory hypotheses rather than definitive mechanistic conclusions.
+
+## Limitations and Future Directions
+
+A rigorous evaluation requires stating the main methodological limitations clearly:
+
+* **Small sample size and generalizability:** with only `n = 4` *in vitro* donors, statistical power is limited for subtle effects or `donor × treatment` interactions, and findings cannot be extrapolated directly to *in vivo* tissues or clinical settings.
+* **Subset design:** this portfolio analyzes only samples without albuterol (`albut = untrt`), leaving potential combinatorial or drug-interaction effects unexplored.
+* **Pre-quantified counts and potential batch effects:** the workflow starts from the count matrix bundled in `airway` without re-running raw `.FASTQ` quality control, read trimming, or re-alignment to newer genome annotations. Available metadata also lack granular technical covariates (e.g., library preparation date or flow cell) to test formally for residual batch effects.
+* **Sequencing depth imbalance:** the treated `N052611` sample (`SRR1039513`) contains roughly 40% fewer counts than its matched control; although mitigated by median-of-ratios normalization, lower depth can increase variance for lowly expressed genes.
+* **Uncertainty in extreme fold changes:** very large point estimates such as *ALOX15B* (`lfc_raw = 9.50`, `lfc_shrunk = 10.97`, `lfcSE_shrunk = 2.93`) typically arise from near-zero counts in one condition and should be interpreted cautiously (as strong qualitative shifts rather than exact numerical ratios).
+* **Heatmap circularity:** selecting 30 genes from the differential expression test itself visually maximizes separation between `untrt` and `trt` in @fig-heatmap; the unbiased exploratory view of global sample structure remains the `blind = TRUE` PCA in @fig-pca.
+* **No functional enrichment or independent validation:** pathway enrichment analyses (ORA/GSEA), sensitivity checks across alternative statistical tools (e.g., `edgeR`) or thresholds, and independent experimental validations were not performed.
+
+## Conclusions
+
+In `GSE52778`, a reproducible `DESeq2` (`~ cell + dex`) and `apeglm` shrinkage workflow identifies **760 differentially expressed genes** (**412 UP**, **348 DOWN**; `padj < 0.05` and `|lfc_shrunk| >= 1`), consistent across all 4 donors and aligned with known glucocorticoid biology (*DUSP1*, *CRISPLD2*, *VCAM1*, *CXCL12*). Combining unbiased quality control, proper paired modeling, noise-aware effect-size shrinkage, and transparent reporting of limitations provides a clean foundation that can be extended with GO/Reactome enrichment or replication on independent public cohorts.
+
+## Reproducibility and Data Availability
+
+All scripts (`scripts/01_load_and_qc.R`–`08_figures_en.R`), derived tables (`results/tables/`), figures (`results/figures/` and `results/figures/en/`), and session metadata (`results/tables/session_info.txt`) are maintained in the project's GitHub repository. Original data belong to public study **GSE52778** and are accessed via the Bioconductor `airway` package [@himes2014airway], remaining subject to the source's terms of use. No raw `.FASTQ` files or copyrighted PDFs are stored in this repository.
+
+## References

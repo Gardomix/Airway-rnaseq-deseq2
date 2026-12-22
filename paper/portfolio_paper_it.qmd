@@ -1,0 +1,148 @@
+---
+title: "Analisi esplorativa di espressione genica differenziale in risposta al desametasone (GSE52778)"
+subtitle: "Reproducible Portfolio Paper / Exploratory Analysis (non peer-reviewed)"
+author: "Domenico Gargiulo"
+date: today
+lang: it
+format:
+  html:
+    toc: true
+    toc-depth: 2
+    number-sections: true
+    theme: cosmo
+    embed-resources: true
+    fig-align: center
+bibliography: references.bib
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+> **Nota di trasparenza:** Questo documento è un *Reproducible Portfolio Paper / Exploratory Analysis* (**non peer-reviewed**), realizzato a scopo formativo e dimostrativo su dati pubblici aperti. I risultati non hanno valore clinico né sostituiscono validazioni sperimentali indipendenti.
+
+## Riassunto
+
+I glucocorticoidi modulano in modo marcato la trascrizione nelle cellule strutturali delle vie aeree. In questa analisi esplorativa riproducibile è stato riesaminato il sottoinsieme appaiato del dataset pubblico **GSE52778** (`airway`), composto da **8 campioni bulk RNA-seq** di cellule muscolari lisce delle vie aeree umane ottenuti da **4 donatori** (controllo non trattato vs trattamento con desametasone) [@himes2014airway]. Utilizzando **DESeq2** con modello appaiato (`~ cell + dex`) e regolarizzazione *apeglm* dei `log2FoldChange` [@love2014deseq2; @zhu2018apeglm], sui **16.139 geni** mantenuti dopo il filtro a bassa espressione sono stati identificati **4.081 geni** con `padj < 0,05`, ridotti a **760 geni** (**412 UP** e **348 DOWN**) applicando congiuntamente la soglia `|lfc_shrunk| >= 1` (variazione almeno 2×). Il profilo osservato conferma un segnale trascrizionale robusto rispetto alla variabilità inter-individuale tra donatori e recupera geni classicamente associati alla risposta ai glucocorticoidi (tra cui *DUSP1* e *CRISPLD2*), discutendo apertamente limiti statistici, incertezza sulle basse espressioni e potenziali *bias* del campione ridotto.
+
+## Introduzione
+
+Il desametasone è un glucocorticoide sintetico ampiamente impiegato nello studio dei meccanismi antinfiammatori a livello respiratorio. Lo studio originale di @himes2014airway ha caratterizzato il trascrittoma di cellule muscolari lisce delle vie aeree umane (*airway smooth muscle*, ASM) esposte a glucocorticoidi e beta-agonisti, identificando geni chiave della risposta steroidea tra cui *CRISPLD2*.
+
+**Domanda biologica.** Quali geni mostrano un'espressione differenziale robusta in risposta al desametasone in cellule ASM umane dopo controllo qualità dei campioni, rimozione del rumore a bassa espressione e correzione per la variabilità di base tra donatori?
+
+**Obiettivo metodologico.** Costruire un flusso di lavoro interamente riproducibile su laptop a partire da una matrice pubblica di conteggi già quantificata, separando la fase di controllo qualità non distorto (*unbiased*) dalla stima statistica e dall'interpretazione critica dei limiti.
+
+## Metodi
+
+### Dataset pubblico e disegno sperimentale
+
+L'analisi utilizza il pacchetto Bioconductor **`airway`** (versione `1.34.0`), che distribuisce la matrice di conteggi grezzi a livello genico derivata dallo studio pubblico **GSE52778** [@himes2014airway]. Il dataset comprende **63.677 feature genomiche** (identificativi Ensembl) misurate in **8 campioni**: **4 linee cellulari/donatori** (`N052611`, `N061011`, `N080611`, `N61311`), ciascuna campionata sia in condizione non trattata (`untrt`, controllo) sia trattata con desametasone (`trt`), costituendo un **disegno appaiato**. In tutti gli 8 campioni la variabile `albut` (albuterolo) risulta pari a `untrt`.
+
+### Controllo qualità, filtraggio e PCA
+
+Lo script `scripts/01_load_and_qc.R` verifica l'allineamento esatto tra nomi delle colonne dei conteggi e righe dei metadati (`TRUE`), l'assenza di valori mancanti (`0 NA`), i milioni di conteggi totali e i geni rilevati per campione. In `scripts/02_pca_qc.R` il livello di riferimento della variabile `dex` viene fissato su `untrt` (`relevel`), così da esprimere ogni confronto come `trt vs untrt` (valori positivi = geni indotti dal farmaco). I geni a bassissima espressione vengono rimossi mantenendo esclusivamente le feature con **almeno 10 conteggi in almeno 4 campioni**. Sui conteggi filtrati è applicata la trasformazione **VST** (*Variance Stabilizing Transformation*) con `blind = TRUE` per eseguire un'analisi delle componenti principali (**PCA**) non condizionata dai gruppi sperimentali sui 500 geni più variabili.
+
+### Normalizzazione, modello statistico e *LFC shrinkage*
+
+L'analisi differenziale (`scripts/03_deseq2_analysis.R`) è eseguita con **`DESeq2`** (`1.54.2`) [@love2014deseq2] specificando la formula `~ cell + dex`, in modo da stimare l'effetto del desametasone a parità di donatore. La pipeline calcola i fattori di normalizzazione (*size factors*, metodo *median of ratios*), stima la dispersione moderata per ciascun gene ed esegue il test di Wald con correzione per test multipli di **Benjamini-Hochberg** (`padj`, soglia FDR `0,05` con *independent filtering* attivo). Per ridurre la varianza rumorosa dei `log2FoldChange` nei geni poco espressi è applicato lo *shrinkage* bayesiano con metodo **`apeglm`** (`1.36.0`) [@zhu2018apeglm] sul coefficiente `dex_trt_vs_untrt`, mantenendo invariati i valori di `pvalue` e `padj`. La chiave primaria univoca è mantenuta su `ensembl_id` in tutta la pipeline (la tabella completa presenta 17 simboli genici duplicati associati a `ensembl_id` distinti, 0 tra i geni filtrati significativi).
+
+### Visualizzazione e ambiente software
+
+I grafici (`scripts/04_ma_plot.R`, `05_volcano_plot.R`, `06_heatmap.R`) sono stati prodotti in **R** (`4.6.2`, `2026-10-29 ucrt`) su **Windows 10 x64 (build 19045)** [@r2026base] con **`ggplot2`** (`4.0.5`) [@wickham2016ggplot2], **`ggrepel`** (`0.9.8`) [@slowikowski2026ggrepel] e **`pheatmap`** (`1.0.13`) [@kolde2025pheatmap], utilizzando palette ad alto contrasto leggibili anche per daltonismo. Versioni complete dei pacchetti e metadati di sessione sono registrati in `results/tables/session_info.txt` (`scripts/07_reproducibility_info.R`).
+
+## Risultati
+
+### Controllo qualità e struttura globale dei campioni
+
+Dei **63.677** geni iniziali, **30.208** (**47,4%**) mostrano `0` conteggi in tutti gli 8 campioni. La profondità di sequenziamento varia di circa un fattore **2×** (`2,03×`), da **15,16 milioni** di conteggi (`SRR1039513`, `N052611` trattato) a **30,82 milioni** (`SRR1039517`, `N080611` trattato). Lo sbilanciamento intra-donatore più marcato si osserva in **`N052611`** (`25,35 M` nel controllo vs `15,16 M` nel trattato, **-40,2%**; @fig-depth). I *size factors* stimati da `DESeq2` riflettono coerentemente tali differenze tecniche (da `0,668` per `SRR1039513` a `1,399` per `SRR1039517`).
+
+![Profondità totale di sequenziamento (milioni di conteggi assegnati) negli 8 campioni del dataset GSE52778, suddivisi per donatore e condizione sperimentale.](../results/figures/01_library_sizes.png){#fig-depth width="85%"}
+
+Dopo il filtraggio restano **16.139 geni** (**25,3%** del catalogo iniziale; **47.538** rimossi). Nella PCA sui 500 geni più variabili post-VST (@fig-pca), **`PC1` (43% di varianza)** separa in modo netto i 4 campioni non trattati (sinistra) dai 4 trattati con desametasone (destra), mentre **`PC2` (25% di varianza)** cattura principalmente le differenze basali tra donatori, con `N080611` nettamente distinto dagli altri tre. Non emergono campioni *outlier* anomali (0 outlier rilevati anche da `DESeq2` tramite distanza di Cook), e il comportamento parallelo di tutti e 4 i donatori lungo `PC1` supporta l'inclusione del termine `cell` nel modello statistico.
+
+![Analisi delle componenti principali (PCA) sugli 8 campioni dopo trasformazione VST imparziale (`blind = TRUE`, top 500 geni più variabili). Il colore rappresenta il trattamento e la forma il donatore.](../results/figures/02_pca_qc.png){#fig-pca width="82%"}
+
+### Effetto dello *shrinkage* e geni differenzialmente espressi
+
+Sui **16.139** geni testati, **313** (**1,9%**) ricevono `padj = NA` a causa dell'*independent filtering* (`baseMean < 10`), lasciando **15.826 geni** con `padj` valido. Con la sola soglia statistica (`padj < 0,05`) risultano significativi **4.081 geni** (**25,3%** dei testati: **2.190 UP** e **1.891 DOWN**). Aggiungendo il filtro biologico **`|LFC| >= 1`** (variazione almeno 2×):
+
+* prima dello *shrinkage* (`lfc_raw`): **951 geni** (**490 UP**, **461 DOWN**);
+* dopo lo *shrinkage* `apeglm` (`lfc_shrunk`): **760 geni** (**412 UP**, **348 DOWN**, pari al **4,7%** dei 16.139 geni testati).
+
+Lo *shrinkage* porta sotto soglia **191 geni** (**20,1%** dei 951 iniziali), concentrati tra quelli meno espressi (`baseMean` mediana **46,3** contro **231,4** dei 760 mantenuti). Esempi emblematici sono *SLC14A1* (`baseMean = 53,6`, `lfc_raw = -4,13` → `lfc_shrunk = -0,24`, `padj = 1,81e-03`) e *DLL4* (`baseMean = 68,5`, `lfc_raw = +2,86` → `lfc_shrunk = +0,30`, `padj = 1,54e-02`). L'MA plot (@fig-ma) mostra la riduzione della dispersione nella regione a bassa espressione (`baseMean` tra ~10 e 100): i geni non significativi o `NA` con `|LFC| > 1` scendono da **140** a **9**, mentre i geni molto espressi e significativi restano pressoché invariati.
+
+![MA plot di confronto tra `log2FoldChange` grezzi (sinistra) e regolarizzati con `apeglm` (destra) sui 16.139 geni testati. La finestra verticale è zoomata su `[-6, 6]`; 3 geni con `|LFC| > 6` (*ZBTB16*, *ALOX15B* e *RP11-357D18.1*) superano tale soglia.](../results/figures/03_ma_plot_shrinkage.png){#fig-ma width="96%"}
+
+Il Volcano plot (@fig-volcano) riassume i **15.826 geni** con `padj` valido: **11.745** non significativi (**74,2%**), **3.321** con `padj < 0,05` ma `|lfc_shrunk| < 1` (**21,0%**), **412 UP** (**2,6%**) e **348 DOWN** (**2,2%**). I geni con la massima evidenza statistica non coincidono con quelli a maggior variazione stimata: *SPARCL1* (`lfc_shrunk = +4,56`, ~23,5×) e *CACNB2* (`+3,28`, ~9,7×) condividono il `padj` più basso (`5,64e-132`), mentre *ALOX15B* mostra l'effetto puntuale più estremo (`lfc_shrunk = +10,97`) ma con espressione modesta (`baseMean = 67,3`), elevata incertezza (`lfcSE_shrunk = 2,93`) e significatività molto inferiore (`padj = 9,38e-18`).
+
+![Volcano plot del confronto desametasone vs controllo (`trt / untrt`) su 15.826 geni con `padj` valido (esclusi 313 geni con `padj = NA`). Sono etichettati i top 5 UP e top 5 DOWN per `padj`, più i top 2 UP per `lfc_shrunk`.](../results/figures/04_volcano_plot.png){#fig-volcano width="90%"}
+
+La @tbl-top10 riporta i primi 5 geni UP e i primi 5 geni DOWN ordinati per `padj`, estratti direttamente dalla tabella `results/tables/deseq2_sig_lfc1.csv`.
+
+```{r}
+#| label: tbl-top10
+#| tbl-cap: "Top 5 geni sovraespressi (UP) e top 5 sottoregolati (DOWN) ordinati per `padj` (soglie: `padj < 0,05` e `|lfc_shrunk| >= 1`). Valori estratti da `results/tables/deseq2_sig_lfc1.csv`."
+
+sig_df <- read.csv("../results/tables/deseq2_sig_lfc1.csv", stringsAsFactors = FALSE)
+
+up_df <- sig_df[sig_df$lfc_shrunk >= 1, ]
+down_df <- sig_df[sig_df$lfc_shrunk <= -1, ]
+
+top5_up <- head(up_df[order(up_df$padj), ], 5)
+top5_down <- head(down_df[order(down_df$padj), ], 5)
+
+tab <- rbind(
+  data.frame(Direzione = "UP", top5_up),
+  data.frame(Direzione = "DOWN", top5_down)
+)
+
+tab_print <- data.frame(
+  Direzione = tab$Direzione,
+  Ensembl_ID = tab$ensembl_id,
+  Simbolo = paste0("*", tab$gene_symbol, "*"),
+  baseMean = round(tab$baseMean, 1),
+  LFC_raw = round(tab$lfc_raw, 2),
+  LFC_shrunk = round(tab$lfc_shrunk, 2),
+  SE_shrunk = round(tab$lfcSE_shrunk, 2),
+  padj = formatC(tab$padj, format = "e", digits = 2)
+)
+
+knitr::kable(
+  tab_print,
+  row.names = FALSE,
+  align = c("c", "l", "l", "r", "r", "r", "r", "r")
+)
+```
+
+### Coerenza del segnale tra i 4 donatori
+
+Per verificare visivamente se il segnale osservato fosse condiviso tra tutti i donatori o guidato da un singolo campione, è stata generata una heatmap con valori standardizzati per riga (Z-score su scala VST) sui primi **15 geni UP** e **15 geni DOWN** selezionati in modo bilanciato per `padj` (@fig-heatmap). La direzione di variazione appare coerente in tutti e 4 i donatori, pur con eterogeneità basale e di ampiezza tra individui (es. livelli basali variabili in *WNT2*, *CCKAR* e *IGDCC4*; risposta attenuata di *KLF15* e marcata di *SORT1* nel donatore `N080611`).
+
+![Heatmap dei top 30 geni differenzialmente espressi (15 UP + 15 DOWN per `padj`) sugli 8 campioni, espressi come Z-score per riga su valori VST (scala cromatica bloccata in `[-2, 2]`). Nota: essendo i geni pre-selezionati dal test statistico, la netta separazione tra colonne non va interpretata come validazione indipendente del trattamento.](../results/figures/05_heatmap_top30.png){#fig-heatmap width="84%"}
+
+## Discussione
+
+L'analisi riproduce coerentemente la firma trascrizionale attesa in cellule muscolari lisce delle vie aeree trattate con desametasone. Tra i geni indotti spiccano ***DUSP1*** (3° posto per `padj`, `lfc_shrunk = +2,94`, ~7,65×, `padj = 1,27e-124`), classicamente associato alla regolazione negativa della risposta infiammatoria da glucocorticoidi, e ***CRISPLD2*** — il gene target descritto nello studio originale di @himes2014airway — che si colloca al **58° posto su 16.139** (`baseMean = 3.085,0`, `lfc_shrunk = +2,60`, ~6,07×, `padj = 1,59e-45`). Tra i geni fortemente repressi figurano ***VCAM1*** (`lfc_shrunk = -3,68`, riduzione di ~12,8×, `padj = 1,86e-81`) e ***CXCL12*** (`baseMean = 25.196,5`, `lfc_shrunk = -1,90`, riduzione di ~3,7×, `padj = 7,14e-69`), coerentemente con un possibile coinvolgimento di processi di adesione cellulare e segnalazione chemochinica. Trattandosi di un'analisi esplorativa priva di test di arricchimento funzionale formale, tali collegamenti biologici costituiscono ipotesi interpretative e non conclusioni meccanicistiche definitive.
+
+## Limiti e possibili sviluppi
+
+Una valutazione rigorosa impone di dichiarare i principali limiti metodologici:
+
+* **Dimensione campionaria e generalizzabilità:** con soli `n = 4` donatori *in vitro*, lo studio ha potenza limitata per rilevare variazioni modeste o interazioni specifiche `donatore × farmaco`, e i risultati non sono direttamente estrapolabili a tessuti *in vivo* o contesti clinici.
+* **Disegno ridotto:** questo portfolio analizza solo il sottoinsieme privo di albuterolo (`albut = untrt`), senza esaminare possibili effetti combinati o interazioni farmaco-farmaco.
+* **Dati pre-quantificati e possibili *batch effect*:** l'analisi parte dalla matrice di conteggi inclusa in `airway` senza rieseguire il controllo qualità delle sequenze grezze `.FASTQ`, il *trimming* o il ri-allineamento su annotazioni genomiche più recenti. Nei metadati disponibili mancano inoltre variabili tecniche dettagliate (es. data di preparazione librerie o *flow cell*) per verificare formalmente eventuali *batch effect* residui.
+* **Sbilanciamento di profondità:** il campione trattato `N052611` (`SRR1039513`) presenta circa il 40% di conteggi in meno rispetto al relativo controllo; pur mitigato dalla normalizzazione *median of ratios*, tale scarto può aumentare la varianza delle stime sui geni poco espressi.
+* **Incertezza sui fold-change estremi:** valori puntuali molto elevati come *ALOX15B* (`lfc_raw = 9,50`, `lfc_shrunk = 10,97`, `lfcSE_shrunk = 2,93`) derivano probabilmente da conteggi prossimi allo zero in una delle due condizioni e vanno interpretati con forte cautela (più come variazione qualitativa netta che come rapporto numerico preciso).
+* **Circolarità visiva della heatmap:** selezionare i 30 geni tramite il risultato stesso del test statistico massimizza visivamente la separazione tra `untrt` e `trt` in @fig-heatmap; la prova esplorativa non distorta della struttura del dataset resta la PCA (`blind = TRUE`) in @fig-pca.
+* **Assenza di validazione funzionale e sperimentale:** non sono stati eseguiti test di arricchimento di pathway (ORA/GSEA) né analisi di sensibilità a diverse soglie statistiche o strumenti alternativi (es. `edgeR`), né validazioni sperimentali indipendenti.
+
+## Conclusioni
+
+Su `GSE52778`, il flusso riproducibile con `DESeq2` (`~ cell + dex`) e *shrinkage* `apeglm` identifica una firma chiara di **760 geni differenzialmente espressi** (**412 UP**, **348 DOWN**; `padj < 0,05` e `|lfc_shrunk| >= 1`), coerente tra i 4 donatori e allineata con la biologia nota dei glucocorticoidi (*DUSP1*, *CRISPLD2*, *VCAM1*, *CXCL12*). L'integrazione tra controllo qualità imparziale, normalizzazione, regolarizzazione degli effetti rumorosi e discussione esplicita dei limiti rende questo workflow una base trasparente e facilmente estendibile (ad esempio con analisi di arricchimento funzionale GO/Reactome o confronti su dataset indipendenti).
+
+## Riproducibilità e disponibilità dei dati
+
+Tutti gli script (`scripts/01_load_and_qc.R`–`07_reproducibility_info.R`), le tabelle derivate (`results/tables/`), le figure (`results/figures/`) e i metadati di sessione (`results/tables/session_info.txt`) sono inclusi nel repository GitHub del progetto. I dati originali appartengono allo studio pubblico **GSE52778** e sono accessibili tramite il pacchetto Bioconductor `airway` [@himes2014airway], soggetti ai termini d'uso della fonte originale. Nessun dato grezzo `.FASTQ` o PDF coperto da copyright è archiviato nel repository.
+
+## Riferimenti bibliografici

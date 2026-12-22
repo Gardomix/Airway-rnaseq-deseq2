@@ -1,0 +1,75 @@
+% === base ===
+@Manual{,
+  title = {R: A Language and Environment for Statistical Computing},
+  author = {{R Core Team}},
+  organization = {R Foundation for Statistical Computing},
+  address = {Vienna, Austria},
+  year = {2026},
+  doi = {10.32614/R.manuals},
+  url = {https://www.R-project.org/},
+}
+
+% === DESeq2 ===
+@Article{,
+  title = {Moderated estimation of fold change and dispersion for RNA-seq data with DESeq2},
+  author = {Michael I. Love and Wolfgang Huber and Simon Anders},
+  year = {2014},
+  journal = {Genome Biology},
+  doi = {10.1186/s13059-014-0550-8},
+  volume = {15},
+  issue = {12},
+  pages = {550},
+}
+
+% === airway ===
+@Article{,
+  author = {{Himes} and B. E. and {Jiang} and {X.} and {Wagner} and {P.} and {Hu} and {R.} and {Wang} and {Q.} and {Klanderman} and {B.} and {Whitaker} and R. M. and {Duan} and {Q.} and {Lasky-Su} and {J.} and {Nikolos} and {C.} and {Jester} and {W.} and {Johnson} and {M.} and {Panettieri} and R. A. and {Tantisira} and K. G. and {Weiss} and S. T. and {Lu} and {Q.}},
+  title = {{{R}{N}{A}-{S}eq {T}ranscriptome {P}rofiling {I}dentifies {C}{R}{I}{S}{P}{L}{D}2 as a {G}lucocorticoid {R}esponsive {G}ene that {M}odulates {C}ytokine {F}unction in {A}irway {S}mooth {M}uscle {C}ells}},
+  journal = {PLoS ONE},
+  year = {2014},
+  volume = {9},
+  number = {6},
+  pages = {e99625},
+  url = {http://www.ncbi.nlm.nih.gov/pubmed/24926665},
+}
+
+% === apeglm ===
+@Article{,
+  title = {Heavy-tailed prior distributions for sequence count data: removing the noise and preserving large differences},
+  author = {Anqi Zhu and Joseph G. Ibrahim and Michael I. Love},
+  year = {2018},
+  journal = {Bioinformatics},
+  doi = {10.1093/bioinformatics/bty895},
+}
+
+% === ggplot2 ===
+@Book{,
+  author = {Hadley Wickham},
+  title = {ggplot2: Elegant Graphics for Data Analysis},
+  publisher = {Springer-Verlag New York},
+  year = {2016},
+  isbn = {978-3-319-24277-4},
+  url = {https://ggplot2.tidyverse.org},
+}
+
+% === ggrepel ===
+@Manual{,
+  title = {ggrepel: Automatically Position Non-Overlapping Text Labels with
+'ggplot2'},
+  author = {Kamil Slowikowski},
+  year = {2026},
+  note = {R package version 0.9.8},
+  url = {https://CRAN.R-project.org/package=ggrepel},
+  doi = {10.32614/CRAN.package.ggrepel},
+}
+
+% === pheatmap ===
+@Manual{,
+  title = {pheatmap: Pretty Heatmaps},
+  author = {Raivo Kolde},
+  year = {2025},
+  note = {R package version 1.0.13},
+  url = {https://CRAN.R-project.org/package=pheatmap},
+  doi = {10.32614/CRAN.package.pheatmap},
+}
+
