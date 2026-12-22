@@ -35,3 +35,28 @@ print(qc_campioni)
 
 # 7. Quanti geni hanno 0 conteggi in tutti gli 8 campioni?
 cat("\nGeni con 0 conteggi in tutti gli 8 campioni:", sum(rowSums(conteggi) == 0), "\n")
+
+# 8. Grafico QC: profondita di sequenziamento per donatore e trattamento
+library(ggplot2)
+
+p_depth <- ggplot(qc_campioni, aes(x = cell, y = tot_conteggi_M, fill = dex)) +
+  geom_col(position = "dodge") +
+  labs(
+    title = "Profondita di sequenziamento per campione (GSE52778)",
+    x = "Donatore (linea cellulare)",
+    y = "Conteggi totali (milioni)",
+    fill = "Trattamento"
+  ) +
+  theme_minimal()
+
+print(p_depth)
+
+# Salva il grafico in alta risoluzione (bg = "white" evita sfondi trasparenti)
+ggsave(
+  filename = "results/figures/01_library_sizes.png",
+  plot = p_depth,
+  width = 7,
+  height = 4.5,
+  dpi = 300,
+  bg = "white"
+)
