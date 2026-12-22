@@ -102,7 +102,7 @@ Full package versions are recorded in [results/tables/session_info.txt](results/
 
 ### Step-by-Step Execution
 
-1. Clone this repository (replace `<your-username>` with your GitHub username) and open `airway-rnaseq-deseq2.Rproj` in RStudio:
+1. Clone this repository and open `airway-rnaseq-deseq2.Rproj` in RStudio:
 
 ```bash
 git clone https://github.com/Gardomix/airway-rnaseq-deseq2.git
