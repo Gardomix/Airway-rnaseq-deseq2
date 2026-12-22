@@ -100,24 +100,6 @@ airway-rnaseq-deseq2/
 
 Full package versions are recorded in [results/tables/session_info.txt](results/tables/session_info.txt).
 
-### Step-by-Step Execution
-
-1. Clone this repository and open `airway-rnaseq-deseq2.Rproj` in RStudio:
-
-```bash
-git clone https://github.com/Gardomix/airway-rnaseq-deseq2.git
-```
-
-2. Install the required packages in the R Console:
-
-```r
-if (!requireNamespace("BiocManager", quietly = TRUE)) install.packages("BiocManager")
-BiocManager::install(c("DESeq2", "airway", "apeglm"), update = FALSE, ask = FALSE)
-install.packages(c("ggplot2", "ggrepel", "pheatmap", "knitr", "rmarkdown"))
-```
-
-3. Run the numbered scripts in order (`01` through `08`) from the project root (`source()` in R Console, or open each script and run all lines).
-4. Open `paper/portfolio_paper_en.qmd` and/or `paper/portfolio_paper_it.qmd` in RStudio and click **Render** to rebuild the self-contained HTML reports.
 
 ---
 
